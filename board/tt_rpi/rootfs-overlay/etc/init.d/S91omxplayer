@@ -31,6 +31,9 @@ case "$1" in
             fi
         fi
 
+        /usr/bin/psplash-write \
+            "PROGRESS 80" 2>/dev/null || true
+
         # Check video file
         if [ ! -f "$VIDEO" ]; then
             /usr/bin/psplash-write \
@@ -39,33 +42,54 @@ case "$1" in
             exit 0
         fi
 
+        # Ready to play: fill the bar, then start
+        # playback right away
         /usr/bin/psplash-write \
-            "PROGRESS 80" 2>/dev/null || true
+            "MSG STARTING VIDEO" \
+            2>/dev/null || true
+
+        /usr/bin/psplash-write \
+            "PROGRESS 100" 2>/dev/null || true
 
         # Start video playback
+        # No -b: omxplayer -b paints the screen black
+        # as soon as it starts, before the first frame.
+        # Without it the full bar stays visible until
+        # the first video frame covers it.
         /usr/bin/omxplayer \
-            -b --loop --win 0,0,440,1920 \
+            --loop --win 0,0,440,1920 \
             "$VIDEO" \
             </dev/null >/dev/null 2>&1 &
 
         PID=$!
         echo "$PID" > "$PIDFILE"
 
-        sleep 2
+        # Keep the splash behind the video while
+        # omxplayer starts (up to 5 seconds)
+        i=0
+        while [ "$i" -lt 10 ]; do
+            sleep 0.5
 
-        if kill -0 "$PID" 2>/dev/null; then
-            /usr/bin/psplash-write \
-                "PROGRESS 100" \
-                2>/dev/null || true
+            if ! kill -0 "$PID" 2>/dev/null; then
+                /usr/bin/psplash-write \
+                    "MSG VIDEO FAILED" \
+                    2>/dev/null || true
+                exit 1
+            fi
 
-            /usr/bin/psplash-write \
-                "QUIT" \
-                2>/dev/null || true
-        else
-            /usr/bin/psplash-write \
-                "MSG VIDEO FAILED" \
-                2>/dev/null || true
-        fi
+            i=$((i + 1))
+        done
+
+        # Playback is running: close the splash and
+        # blank the screen behind the video
+        # (this replaces the black background of -b)
+        /usr/bin/psplash-write \
+            "QUIT" \
+            2>/dev/null || true
+
+        sleep 0.2
+        dd if=/dev/zero of=/dev/fb0 bs=64k \
+            >/dev/null 2>&1 || true
         ;;
 
     stop)
