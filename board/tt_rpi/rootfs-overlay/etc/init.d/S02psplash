@@ -8,12 +8,12 @@ case "$1" in
 
         # Wait briefly for psplash FIFO
         i=0
-        while [ "$i" -lt 20 ] && [ ! -p /tmp/psplash_fifo ]; do
+        while [ "$i" -lt 20 ] && [ ! -p /run/psplash_fifo ]; do
             sleep 0.1
             i=$((i + 1))
         done
 
-        if [ -p /tmp/psplash_fifo ]; then
+        if [ -p /run/psplash_fifo ]; then
             /usr/bin/psplash-write "PROGRESS 10" 2>/dev/null || true
         fi
         ;;
