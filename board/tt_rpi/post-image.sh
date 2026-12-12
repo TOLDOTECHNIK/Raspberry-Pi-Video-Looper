@@ -63,11 +63,6 @@ hdmi_timings=440 1 30 20 30 1920 1 10 5 10 0 0 0 60 0 60680000 1
 disable_overscan=1
 __EOF__
 
-# Create video.txt with default playback settings
-printf '%s\n' '--win 0,0,440,1920 /video/video.mp4' > "${BINARIES_DIR}/video.txt"
-
-
-
 # Include the user guide in the video partition
 cp "${CUSTOM_BOARD_DIR}/Readme.txt" \
    "${BINARIES_DIR}/Readme.txt"

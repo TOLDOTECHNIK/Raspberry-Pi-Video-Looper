@@ -1,116 +1,110 @@
-# Raspberry Pi Video Looper Features
-- prebuilt Raspberry Pi [images](#prebuilt-images)
-- boots silently with **boot splash screen** including progress bar
-- boots directly into **omxplayer**
-- The device will also setup a TTY on the UART (ttyAMA0). You can connect with an USB serial converter.
-- video can be put into the '/boot' folder (2GB of space available)
-- No WiFi, no network.
-- absolute slim buildroot distro (≈160MB) running linux 5.10.78 kernel. Bare system takes 10MB of RAM only!
+# LIVE STAND SYSTEM
 
-By the way: Raspberry Pi Zero W boots up in 14 seconds!
+展示台用の動画ループ再生システムです。Raspberry Pi Zero W と 440×1920 の縦長ディスプレイで、電源を入れると `video.mp4` を繰り返し再生します。
 
-# Detailed description
-Most of the buildroot adaptions are stored in the `./board/tt_rpi/rootfs-overlay` folder. After creating the `sdcard.img` it's content is placed in the root `/` folder.
+[TOLDOTECHNIK/Raspberry-Pi-Video-Looper](https://github.com/TOLDOTECHNIK/Raspberry-Pi-Video-Looper) をもとに作っています。
 
-There are two board configurations available at the moment:
-- `rpi0w_tt_defconfig` for RPi Zero (V1.3) and RPi Zero W (V1.1), both tested
-- `rpi4_tt_defconfig` for RPi 4, tested
+## 特長
 
-## Custom settings
-Below you will find the explanations of how the customization is made on the final running Raspberry Pi image.  
-If you want to apply the settings before building, you can adapt the `board/toldotechnik_rpi/rootfs-overlay` folder. The default URL for the browser is defined in  tthe `board/toldotechnik_rpi/post-image.sh` script.
+- Buildroot 2021.11 で作る軽量 Linux（Linux 5.10）
+- 起動画面（進捗バー付き）から、そのまま全画面ループ再生（omxplayer）
+- PC に USB でつなぐと USB メモリとして見え、動画を差し替えられる
+- ネットワーク機能なし
 
-### Full screen video player
-Our distro boots directly into a full screen video player. We use the super fast omxplayer which supports a lot of codecs.
+## 起動時の動作
 
-To enable video playback follow these steps:
-* Put the video file into the `/boot/` folder.
-* Set the path of the video file in `/boot/video.txt` It should look something like this: `/boot/video1.mp4`
+起動するたびに USB の接続先を調べ、次のどちらかのモードで動きます。PC の検出は最大1秒待ちます。
 
-The video gets played in loop mode.
+| 接続先 | モード | 動作 |
+| --- | --- | --- |
+| PC | USB ストレージモード | 動画領域（`LSS_VIDEO`）を PC から USB メモリとして読み書きできる。再生はしない |
+| USB 電源 | 再生モード | 動画領域を読み取り専用でマウントし、`video.mp4` をループ再生する |
 
-### Boot splash screen
-Our custom boot splash is enabled by default. *Please contact us if you want another boot splash logo in a prebuilt image.*
-You also can replace the logo by yourself. Please refer to the [build section](#custom-psplash-logo).
+### 進捗バー
 
-<img src="https://raw.githubusercontent.com/TOLDOTECHNIK/Raspberry-Pi-Video-Looper/master/_assets/boot-process.gif" width="400" />
+| バー | タイミング |
+| --- | --- |
+| 10% | 起動画面の表示開始 |
+| 80% | 動画領域のマウント完了 |
+| 100% | `video.mp4` を確認し、再生の準備が整った |
 
-We took some existing init scripts and appended the `/usr/bin/psplash-write "PROGRESS x"` command, so the progress bar increases while booting and decreases when a shutdown is in progress.
+100% になった直後に再生を始めます。最初のフレームが出るまでは 100% の起動画面がそのまま残り、黒い画面は挟みません。
 
-### Serial console
-The device will setup a TTY on the internal UART (ttyAMA0, baud rate: 115200). You can connect to it with an USB to serial converter. Ensure to have 3.3V level!
+### 画面に出るメッセージ
 
-**Console output on ttyAMA0 while booting**
+| メッセージ | 意味 |
+| --- | --- |
+| `USB STORAGE MODE` | PC に接続中（正常） |
+| `STARTING VIDEO` | 再生を開始中（正常） |
+| `VIDEO NOT FOUND` | 動画領域に `video.mp4` がない |
+| `VIDEO FAILED` | 再生に失敗した（動画の形式が合わないなど） |
+| `VIDEO MOUNT FAILED` / `ERROR VIDEO PARTITION` | 動画領域を読めない |
 
-<img src="https://raw.githubusercontent.com/TOLDOTECHNIK/Raspberry-Pi-Video-Looper/master/_assets/ttyAMA0-boot-messages.gif" width="400" />
+## 動画の入れ替え
 
-#### Wiring
-converter (RX) - green - (TX) RPi
+1. Pi Zero の USB データ用ポートと PC を USB ケーブルでつなぐ
+2. PC に `LSS_VIDEO` ドライブが出たら、`video.mp4` を新しい動画に置き換える
+3. ドライブを安全に取り外し、PC からケーブルを抜く
+4. 通常の USB 電源につなぐと、新しい動画が再生される
 
-converter (TX) - red - (RX) RPi
+動画のファイル名は `video.mp4` 固定です。形式と解像度は、最初に入れた動画に合わせてください。同じ説明が動画領域の `Readme.txt` にも入っています。
 
-Connect GND to GND if you're using different power supplies for the RPi and the serial converter.
+## SD カードの構成
 
-<img src="https://raw.githubusercontent.com/TOLDOTECHNIK/Raspberry-Pi-Video-Looper/master/_assets/USB-serial-wiring.png" width="400" />
+| # | ラベル | 形式 | サイズ | 中身 |
+| --- | --- | --- | --- | --- |
+| 1 | （なし） | FAT | 64MB | ファームウェア、カーネル、`config.txt` |
+| 2 | （なし） | ext4 | 160MB | Linux 本体 |
+| 3 | `LSS_VIDEO` | FAT32 | 3GB | `video.mp4`、`Readme.txt` |
 
-### Root password
-The root password is `root`
+イメージ全体は約 3.5GB です。4GB 以上の SD カードに書き込めます。
 
-Please change it after first boot: `passwd root`
-## Prebuilt images
-Prebuilt images are freely available from our server.
-- [Raspberry Pi Zero / Zero W](https://dev.toldotechnik.li/download/looperRPi0W.img.zip) (2021-12-27)
-- [Raspberry Pi 4](https://dev.toldotechnik.li/download/looperRPi4.img.zip) (2021-12-28)
-- more to come...
+## イメージのビルド
 
-Image files can be written the same way as the official Raspberry Pi images. Please see https://www.raspberrypi.org/documentation/installation/installing-images/
+### GitHub Actions（推奨）
 
-If you're using Etcher or the Raspberry Pi Imager, you can take the compressed image file without extracting it.
+1. GitHub の Actions タブで「Build LSS Pi Zero image (experimental)」を開き、Run workflow を押す
+2. 完了したら、成果物 `lss-pi-zero-image` の `sdcard.img.xz` をダウンロードする（保存期間は7日）
+3. Raspberry Pi Imager などで SD カードに書き込む（圧縮されたままで書き込めます）
 
-# How to build it manually
-## Prerequisites for Ubuntu 18.04
-    apt install -y git subversion bc zip build-essential subversion libncurses5-dev zlib1g-dev gawk gcc-multilib flex  gettext libssl-dev
+### 手元でビルドする場合
 
-    add-apt-repository ppa:ubuntu-toolchain-r/test
-    apt update
-    apt install gcc-8 g++-8
-    update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-8 800 --slave /usr/bin/g++ g++ /usr/bin/g++-8
+Ubuntu 22.04 で、`.github/workflows/build-lss.yml` の「Install dependencies」と同じパッケージを入れてから実行します。
 
-## Building
-Clone our repo.
+```bash
+git clone https://github.com/y-nakao0202/Raspberry-Pi-Video-Looper
+git clone --depth 1 --branch 2021.11 https://github.com/buildroot/buildroot.git
+cp -a Raspberry-Pi-Video-Looper/board/tt_rpi buildroot/board/
+cp Raspberry-Pi-Video-Looper/configs/rpi0w_tt_defconfig buildroot/configs/
+chmod 755 buildroot/board/tt_rpi/rootfs-overlay/etc/init.d/S*
+make -C buildroot rpi0w_tt_defconfig
+make -C buildroot
+```
 
-    git clone https://github.com/TOLDOTECHNIK/Raspberry-Pi-Video-Looper
+完成したイメージは `buildroot/output/images/sdcard.img` です。起動スクリプトは git 上で実行権限なしになっているため、`chmod` の行を省くと起動時に動きません。
 
-Clone the official buildroot branch 2021.11.
+## カスタマイズ
 
-    git clone --branch 2021.11 https://github.com/buildroot/buildroot.git
-	cd buildroot
+- **起動ロゴ:** `board/tt_rpi/psplash-logo.png`（透過 PNG）を差し替えてビルドします。背景やバーの色は `board/tt_rpi/patches/psplash/` のパッチで決めています。
+- **画面の解像度:** `board/tt_rpi/post-image.sh` の `hdmi_timings` と、`S91omxplayer` の `--win 0,0,440,1920` を合わせて変更します。
 
-Add our custom board folder
+## シリアルコンソール
 
-    cp -r ../Raspberry-Pi-Video-Looper/board/tt_rpi ./board/
+UART（ttyAMA0、115200bps）にログインできます。USB シリアル変換器は 3.3V のものを使ってください。配線は [`_assets/USB-serial-wiring.png`](_assets/USB-serial-wiring.png) を参照してください。
 
-Then add our custom board config
+root のパスワードは `root` です。
 
-    cp ../Raspberry-Pi-Video-Looper/configs/rpi0w_tt_defconfig ./configs
+## 主なファイル
 
-Everything is ready now. You can load your board's configuration by typing
+| ファイル | 役割 |
+| --- | --- |
+| `configs/rpi0w_tt_defconfig` | Buildroot の設定（Pi Zero W 用） |
+| `board/tt_rpi/post-image.sh` | `config.txt` と `cmdline.txt` を作り、SD イメージを組み立てる |
+| `board/tt_rpi/genimage0.cfg` | SD カードのパーティション構成 |
+| `board/tt_rpi/Readme.txt` | 動画領域に入る利用者向けの説明 |
+| `board/tt_rpi/rootfs-overlay/etc/init.d/S02psplash` | 起動画面の表示 |
+| `board/tt_rpi/rootfs-overlay/etc/init.d/S90usb-storage` | USB ストレージモードと再生モードの判定 |
+| `board/tt_rpi/rootfs-overlay/etc/init.d/S91omxplayer` | 動画のループ再生 |
+| `.github/workflows/build-lss.yml` | イメージをビルドする GitHub Actions |
 
-    make rpi0w_tt_defconfig
-
-or
-
-    make rpi4_tt_defconfig
-
-If you want to make your own changes, run this before compiling.
-
-    make menuconfig
-
-Finally build everything with
-
-    make
-
-After a while the final image is ready to burn. You can take it from the output directory: `./output/images/sdcard.img`
-
-## Custom psplash logo
-Before building you can replace the boot screen logo by your own. Just put your transparent PNG file into `./board/tt_rpi/` Name it `psplash-logo.png`.
+`configs/rpi4_tt_defconfig` と `board/tt_rpi/genimage4.cfg` は元リポジトリの Raspberry Pi 4 用設定です。LSS では使っていません。
